@@ -24,18 +24,38 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Android SDK & install API 37
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
 
-      - name: Accept Android SDK licenses
+      - name: Accept Android SDK licenses & install build tools / platform 37
         run: |
-          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0" || \
+            "$SDKMANAGER" --channel=3 --install "platforms;android-37" "build-tools;37.0.0" || true
+          fi
+          echo "SDK_DIR=$SDK_DIR"
+          ls -la "$SDK_DIR/platforms" "$SDK_DIR/build-tools" || true
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
       - name: Restore debug keystore
         run: |
           if [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          else
+            tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+          fi
+          if [ ! -s debug.keystore ] || ! keytool -list -keystore debug.keystore -alias androiddebugkey -storepass android >/dev/null 2>&1; then
+            rm -f debug.keystore
             keytool -genkeypair -v -keystore debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
@@ -44,8 +64,7 @@ jobs:
 
       - name: Build Debug APK & package shop-release.zip
         run: |
-          chmod +x gradlew
-          ./gradlew :app:packageShopReleaseZip
+          gradle :app:packageShopReleaseZip --no-configuration-cache --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk debug.apk
           cp shop-release.zip release.zip
           ls -lh debug.apk shop-release.zip release.zip
@@ -61,6 +80,8 @@ jobs:
           retention-days: 90
 
       - name: Publish to GitHub Release (latest)
+        id: gh_release
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -75,3 +96,13 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Summary
+        run: |
+          echo "### Shop Arif APK Build Selesai" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Unduh langsung dari **Artifacts** di halaman run ini: \`shop-arif-apk-release\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.gh_release.outcome }}" != "success" ]; then
+            echo "- Catatan Release: Aktifkan **Read and write permissions** di *Settings → Actions → General → Workflow permissions* agar otomatis masuk ke tab Releases." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- Release \`latest\` berhasil diperbarui dengan \`debug.apk\`, \`shop-release.zip\`, dan \`release.zip\`." >> "$GITHUB_STEP_SUMMARY"
+          fi
