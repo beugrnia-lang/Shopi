@@ -1,0 +1,77 @@
+name: Build Shop Arif APK & Release ZIP
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
+      - name: Restore debug keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          else
+            keytool -genkeypair -v -keystore debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Build Debug APK & package shop-release.zip
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:packageShopReleaseZip
+          cp app/build/outputs/apk/debug/app-debug.apk debug.apk
+          cp shop-release.zip release.zip
+          ls -lh debug.apk shop-release.zip release.zip
+
+      - name: Upload APK & Release ZIP Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: shop-arif-apk-release
+          path: |
+            debug.apk
+            shop-release.zip
+            release.zip
+          retention-days: 90
+
+      - name: Publish to GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Shop Arif Latest APK
+          body: |
+            Build otomatis **Shop Arif** (`com.aistudio.shoparif.kzmpxq`).
+            Unduh `debug.apk`, `shop-release.zip`, atau `release.zip` (berisi `debug.apk`) untuk langsung dipasang di Android.
+          files: |
+            debug.apk
+            shop-release.zip
+            release.zip
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

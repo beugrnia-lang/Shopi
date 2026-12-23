@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized store administrator record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Digital APK or Concert Ticket item in Shop Arif catalog",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "integer" },
+        "stock": { "type": "integer" },
+        "category": { "type": "string", "enum": ["APK", "CONCERT_TICKET", "DIGITAL"] },
+        "imageKey": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "eventDate": { "type": "string" },
+        "eventVenue": { "type": "string" },
+        "apkVersion": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "price", "stock", "category", "imageKey", "active", "createdAt", "updatedAt"]
+    },
+    "ProductSecret": {
+      "title": "ProductSecret",
+      "description": "Admin-only download URL for paid APK products",
+      "type": "object",
+      "properties": {
+        "apkDownloadUrl": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["apkDownloadUrl", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered buyer profile and ban/fraud status",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "encryptedPii": { "type": "string" },
+        "banned": { "type": "boolean" },
+        "banReason": { "type": "string" },
+        "orderCount": { "type": "integer" },
+        "fraudStrikes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "whatsappNumber", "banned", "orderCount", "fraudStrikes", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer purchase order with payment proof, receipt verification, and unlocked items",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "buyerEmail": { "type": "string" },
+        "encryptedContactPayload": { "type": "string" },
+        "itemsSummary": { "type": "string" },
+        "itemProductIds": { "type": "array" },
+        "itemQuantities": { "type": "array" },
+        "hasApkItem": { "type": "boolean" },
+        "hasConcertTicket": { "type": "boolean" },
+        "totalAmount": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["DANA", "GOPAY", "QRIS"] },
+        "paymentTargetAccount": { "type": "string" },
+        "paymentProofRef": { "type": "string" },
+        "receiptHash": { "type": "string" },
+        "receiptCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "BANNED_FRAUD"] },
+        "adminNote": { "type": "string" },
+        "unlockedApkUrls": { "type": "array" },
+        "concertTicketCode": { "type": "string" },
+        "ticketRedeemed": { "type": "boolean" },
+        "redeemedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "buyerName", "whatsappNumber", "buyerEmail", "encryptedContactPayload",
+        "itemsSummary", "itemProductIds", "itemQuantities", "hasApkItem", "hasConcertTicket",
+        "totalAmount", "paymentMethod", "paymentTargetAccount", "paymentProofRef",
+        "receiptHash", "receiptCode", "status", "ticketRedeemed", "createdAt", "updatedAt"
+      ]
+    },
+    "UsedReceiptRef": {
+      "title": "UsedReceiptRef",
+      "description": "Anti-fraud registry preventing reuse of payment proof references",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderId": { "type": "string" },
+        "paymentProofRef": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderId", "paymentProofRef", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Authorized admin UIDs"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public storefront catalog items"
+    },
+    "/product_secrets/{productId}": {
+      "schema": { "$ref": "#/entities/ProductSecret" },
+      "description": "Admin-only protected APK download URLs"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Buyer profile and ban state"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Buyer orders, receipts, approval status, and ticket/APK unlocks"
+    },
+    "/used_receipt_refs/{refHash}": {
+      "schema": { "$ref": "#/entities/UsedReceiptRef" },
+      "description": "Deduplicated payment reference hashes to prevent receipt reuse fraud"
+    }
+  }
+}

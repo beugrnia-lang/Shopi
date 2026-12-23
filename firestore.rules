@@ -1,0 +1,206 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'arifinkhalifah531@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isUserBanned(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid)) &&
+             get(/databases/$(database)/documents/users/$(uid)).data.banned == true;
+    }
+
+    function isValidAdminDoc(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidProduct(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 1500 &&
+             data.price is int && data.price > 0 && data.price <= 100000000 &&
+             data.stock is int && data.stock >= 0 && data.stock <= 1000000 &&
+             data.category in ['APK', 'CONCERT_TICKET', 'DIGITAL'] &&
+             data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 100 &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 2000)) &&
+             (!('eventDate' in data) || (data.eventDate is string && data.eventDate.size() <= 80)) &&
+             (!('eventVenue' in data) || (data.eventVenue is string && data.eventVenue.size() <= 160)) &&
+             (!('apkVersion' in data) || (data.apkVersion is string && data.apkVersion.size() <= 40)) &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProductSecret(data) {
+      return data.apkDownloadUrl is string && data.apkDownloadUrl.size() <= 2000 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.whatsappNumber is string && data.whatsappNumber.size() <= 30 &&
+             (!('encryptedPii' in data) || (data.encryptedPii is string && data.encryptedPii.size() <= 2000)) &&
+             data.banned is bool &&
+             (!('banReason' in data) || (data.banReason is string && data.banReason.size() <= 300)) &&
+             data.orderCount is int && data.orderCount >= 0 && data.orderCount <= 1000000 &&
+             data.fraudStrikes is int && data.fraudStrikes >= 0 && data.fraudStrikes <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.buyerName is string && data.buyerName.size() >= 2 && data.buyerName.size() <= 100 &&
+             data.whatsappNumber is string && data.whatsappNumber.size() >= 8 && data.whatsappNumber.size() <= 25 &&
+             data.buyerEmail is string && data.buyerEmail.size() >= 3 && data.buyerEmail.size() <= 160 &&
+             data.encryptedContactPayload is string && data.encryptedContactPayload.size() >= 1 && data.encryptedContactPayload.size() <= 2000 &&
+             data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 1000 &&
+             data.itemProductIds is list && data.itemProductIds.size() >= 1 && data.itemProductIds.size() <= 20 && data.itemProductIds[0] is string &&
+             data.itemQuantities is list && data.itemQuantities.size() >= 1 && data.itemQuantities.size() <= 20 && data.itemQuantities[0] is int &&
+             data.hasApkItem is bool &&
+             data.hasConcertTicket is bool &&
+             data.totalAmount is int && data.totalAmount > 0 && data.totalAmount <= 500000000 &&
+             data.paymentMethod in ['DANA', 'GOPAY', 'QRIS'] &&
+             data.paymentTargetAccount == '082382023020' &&
+             data.paymentProofRef is string && data.paymentProofRef.size() >= 3 && data.paymentProofRef.size() <= 200 &&
+             data.receiptHash is string && data.receiptHash.size() >= 16 && data.receiptHash.size() <= 128 &&
+             data.receiptCode is string && data.receiptCode.size() >= 6 && data.receiptCode.size() <= 64 &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED', 'BANNED_FRAUD'] &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+             (!('unlockedApkUrls' in data) || (data.unlockedApkUrls is list && data.unlockedApkUrls.size() <= 20 && (data.unlockedApkUrls.size() == 0 || data.unlockedApkUrls[0] is string))) &&
+             (!('concertTicketCode' in data) || (data.concertTicketCode is string && data.concertTicketCode.size() <= 128)) &&
+             data.ticketRedeemed is bool &&
+             (!('redeemedAtEpochMs' in data) || (data.redeemedAtEpochMs is int && data.redeemedAtEpochMs >= 0)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReceiptRef(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 128 &&
+             data.paymentProofRef is string && data.paymentProofRef.size() >= 3 && data.paymentProofRef.size() <= 200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) && isValidAdminDoc(incoming()) &&
+                               incoming().keys().hasAll(['uid', 'email', 'createdAt']) &&
+                               incoming().keys().hasOnly(['uid', 'email', 'createdAt']);
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId);
+      allow list: if isSignedIn() && (isAdmin() || existing().active == true);
+      allow create: if isAdmin() && isValidId(productId) && isValidProduct(incoming()) &&
+                       incoming().keys().hasAll(['name', 'description', 'price', 'stock', 'category', 'imageKey', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'description', 'price', 'stock', 'category', 'imageKey', 'imageUrl', 'eventDate', 'eventVenue', 'apkVersion', 'active', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() && isValidId(productId) && isValidProduct(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'price', 'stock', 'category', 'imageKey', 'imageUrl', 'eventDate', 'eventVenue', 'apkVersion', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /product_secrets/{productId} {
+      allow get: if isAdmin() && isValidId(productId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(productId) && isValidProductSecret(incoming()) &&
+                               incoming().keys().hasAll(['apkDownloadUrl', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['apkDownloadUrl', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().banned == false &&
+                       incoming().fraudStrikes == 0 &&
+                       incoming().orderCount == 0 &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'whatsappNumber', 'banned', 'orderCount', 'fraudStrikes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'whatsappNumber', 'encryptedPii', 'banned', 'banReason', 'orderCount', 'fraudStrikes', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           request.auth.uid == userId &&
+                           incoming().banned == existing().banned &&
+                           incoming().fraudStrikes == existing().fraudStrikes &&
+                           (!('banReason' in incoming()) || incoming().banReason == existing().banReason) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'whatsappNumber', 'encryptedPii', 'orderCount', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       !isUserBanned(request.auth.uid) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().ticketRedeemed == false &&
+                       !('unlockedApkUrls' in incoming()) &&
+                       !('concertTicketCode' in incoming()) &&
+                       !('adminNote' in incoming()) &&
+                       !('redeemedAtEpochMs' in incoming()) &&
+                       incoming().keys().hasAll(['userId', 'buyerName', 'whatsappNumber', 'buyerEmail', 'encryptedContactPayload', 'itemsSummary', 'itemProductIds', 'itemQuantities', 'hasApkItem', 'hasConcertTicket', 'totalAmount', 'paymentMethod', 'paymentTargetAccount', 'paymentProofRef', 'receiptHash', 'receiptCode', 'status', 'ticketRedeemed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'buyerName', 'whatsappNumber', 'buyerEmail', 'encryptedContactPayload', 'itemsSummary', 'itemProductIds', 'itemQuantities', 'hasApkItem', 'hasConcertTicket', 'totalAmount', 'paymentMethod', 'paymentTargetAccount', 'paymentProofRef', 'receiptHash', 'receiptCode', 'status', 'ticketRedeemed', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() && isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isAdmin() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'unlockedApkUrls', 'concertTicketCode', 'ticketRedeemed', 'redeemedAtEpochMs', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /used_receipt_refs/{refHash} {
+      allow get: if isSignedIn() && isValidId(refHash);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(refHash) &&
+                       !isUserBanned(request.auth.uid) &&
+                       incoming().userId == request.auth.uid &&
+                       isValidReceiptRef(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'orderId', 'paymentProofRef', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'orderId', 'paymentProofRef', 'createdAt']);
+      allow update, delete: if isAdmin() && isValidId(refHash);
+    }
+  }
+}

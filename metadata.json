@@ -1,0 +1,6 @@
+{
+  "name": "Shop Arif",
+  "description": "Digital APK & Concert Ticket Shopping App with DANA/GoPay QRIS checkout, Admin Dashboard, Receipt Verification, and Barcode Scanner.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
